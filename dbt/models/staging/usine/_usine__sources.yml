@@ -36,3 +36,27 @@ sources:
         description: "Entrées magasin."
       - name: da_coke_fuel
         description: "Suivi des silos de coke et de fuel."
+      - name: approval_tokens
+        description: "Validations des demandes d'achat : rôle sollicité, expiration, utilisée (sans le jeton)."
+
+  - name: ia
+    description: "Base IA : demandes de prix envoyées par e-mail aux fournisseurs (ingestion.usine_achats)."
+    schema: raw_ia
+    loaded_at_field: _charge_le
+    freshness:
+      warn_after: {count: 4, period: hour}
+      error_after: {count: 24, period: hour}
+    tables:
+      - name: rfq_orders
+        description: "Une ligne = un article d'une DA envoyé à un fournisseur (sans e-mail ni téléphone)."
+
+  - name: archive
+    description: "Base archive : dépôt des factures fournisseurs (ingestion.usine_achats)."
+    schema: raw_archive
+    loaded_at_field: _charge_le
+    freshness:
+      warn_after: {count: 4, period: hour}
+      error_after: {count: 24, period: hour}
+    tables:
+      - name: depot_facture
+        description: "Une ligne = une facture fournisseur déposée, avec son bon de commande (sans les PDF)."

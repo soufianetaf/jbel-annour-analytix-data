@@ -27,6 +27,7 @@ MODULES_COPIE = (
     "x3_achats",
     "x3_commandes",
     "usine_magasin",
+    "usine_achats",
     "usine_production",
     "usine_machines",
     "usine_electricite",

@@ -12,13 +12,14 @@ Utilisation, depuis la racine du dépôt :
     espace_magasin.dbo.depassement             dépassements de budget
     espace_magasin.dbo.requests_entry          entrées magasin
     espace_magasin.dbo.da_coke_fuel            silos de coke et de fuel
+    espace_magasin.dbo.approval_tokens         validations des DA (sans le jeton)
 
 Serveur lu avec le compte « sa » (dérogation déclarée dans .env) : seules
 des lectures sont faites, sans verrou. Toutes les tables sont petites
 (moins de 20 000 lignes) : copie complète à chaque passage.
 
 Jamais copiés (liste fermée) : mots de passe (table users), jetons de
-validation (approval_tokens), codes PIN (utilisateurs_badges), CIN des chauffeurs,
+validation (colonne token d'approval_tokens), codes PIN (utilisateurs_badges), CIN des chauffeurs,
 noms des demandeurs et des personnes concernées,
 signatures, commentaires et motifs en texte libre.
 """
@@ -227,6 +228,14 @@ TABLES_ESPACE_MAGASIN = (
             "date_cree",
             "update_date",
         ),
+    ),
+    # Validations des demandes d'achat : une ligne = un valideur sollicité pour un
+    # article d'une DA. Le JETON (token) n'est jamais copié : seuls le rôle,
+    # l'expiration et « utilisé » servent (validations en attente par rôle).
+    TableX3(
+        nom="approval_tokens",
+        cle=("numero_da", "approver_role", "code_article", "expiration"),
+        seulement=("numero_da", "approver_role", "code_article", "expiration", "used"),
     ),
 )
 

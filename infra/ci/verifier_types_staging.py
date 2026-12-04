@@ -63,6 +63,7 @@ def colonnes_absentes_de_raw(colonnes_raw: dict[tuple[str, str], set[str]]) -> l
     from dlt.common.normalizers.naming.snake_case import NamingConvention
 
     from ingestion import (
+        usine_achats,
         usine_electricite,
         usine_machines,
         usine_magasin,
@@ -81,6 +82,7 @@ def colonnes_absentes_de_raw(colonnes_raw: dict[tuple[str, str], set[str]]) -> l
     modules_x3 = (x3_ventes, x3_finance, x3_stock, x3_achats, x3_commandes)
     groupes = [(m.TABLES, CIBLE_X3) for m in modules_x3]
     groupes += [(tables, cible) for _, tables, cible in usine_magasin.COPIES]
+    groupes += [(tables, cible) for _, tables, cible in usine_achats.COPIES]
     groupes += [(usine_production.TABLES, usine_production.PRODUCTION)]
     groupes += [(tables, cible) for _, tables, cible in usine_machines.COPIES]
     groupes += [(usine_electricite.TABLES, usine_electricite.ELECTRICITE)]

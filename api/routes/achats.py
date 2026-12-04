@@ -155,3 +155,96 @@ def equilibre_briques(_: Lecteur, entrepot: Base, p: Annotated[Periode, Depends(
         """,
         {"debut": p.debut, "fin": p.fin},
     )
+
+
+# ─── Prix, factures, validations (applications de l'usine, docs/indicateurs/achats_controle.md)
+
+
+class FactureDeposee(BaseModel):
+    mois: date
+    numero_commande: str | None
+    nom_fournisseur: str
+    numero_facture_fournisseur: str | None
+    date_facture: date | None
+    date_depot: date | None
+    jours_avant_depot: int | None
+    montant_ttc_commande: float | None
+    montant_ttc_facture: float | None
+    ecart_ttc: float | None
+    ecart_pct: float | None
+    statut_ecart: str
+
+
+@routeur.get(
+    "/achats/factures-deposees",
+    response_model=list[FactureDeposee],
+    summary="Factures déposées comparées à leur bon de commande (plus gros écarts d'abord)",
+)
+def factures_deposees(
+    _: Lecteur,
+    entrepot: Base,
+    p: Annotated[Periode, Depends(periode)],
+    limite: Annotated[int, Query(ge=1, le=2000)] = 2000,
+):
+    return entrepot.lire(
+        """
+        SELECT mois, numero_commande, nom_fournisseur, numero_facture_fournisseur, date_facture,
+               date_depot, jours_avant_depot, montant_ttc_commande, montant_ttc_facture,
+               ecart_ttc, ecart_pct, statut_ecart
+        FROM marts.fct_factures_deposees
+        WHERE mois BETWEEN date_trunc('month', %(debut)s::date) AND %(fin)s
+        ORDER BY abs(coalesce(ecart_ttc, 0)) DESC
+        LIMIT %(limite)s
+        """,
+        {"debut": p.debut, "fin": p.fin, "limite": limite},
+    )
+
+
+class DemandesPrix(BaseModel):
+    mois: date
+    nom_fournisseur: str
+    envoyees: int
+    repondues: int
+    en_attente_envoi: int
+    taux_reponse: float | None
+
+
+@routeur.get(
+    "/achats/demandes-prix",
+    response_model=list[DemandesPrix],
+    summary="Demandes de prix envoyées aux fournisseurs et réponses reçues, par mois",
+)
+def demandes_prix(_: Lecteur, entrepot: Base, p: Annotated[Periode, Depends(periode)]):
+    return entrepot.lire(
+        """
+        SELECT mois, nom_fournisseur, envoyees, repondues, en_attente_envoi, taux_reponse
+        FROM marts.agg_demandes_prix_fournisseur
+        WHERE mois BETWEEN date_trunc('month', %(debut)s::date) AND %(fin)s
+        ORDER BY mois, envoyees DESC
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )
+
+
+class ValidationsRole(BaseModel):
+    role_valideur: str
+    sollicitations: int
+    traitees: int
+    en_attente: int
+    sans_reponse: int
+    taux_reponse: float | None
+
+
+@routeur.get(
+    "/achats/validations-da",
+    response_model=list[ValidationsRole],
+    summary="Validations des demandes d'achat par valideur : traitées, en attente, sans réponse",
+)
+def validations_da(_: Lecteur, entrepot: Base):
+    return entrepot.lire(
+        """
+        SELECT role_valideur, sollicitations, traitees, en_attente, sans_reponse, taux_reponse
+        FROM marts.agg_validations_da_role
+        ORDER BY sans_reponse DESC
+        """
+    )

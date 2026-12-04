@@ -129,3 +129,79 @@ models:
       - {name: montant_ht_signe, data_type: "numeric(28,10)", data_tests: [not_null]}
       - {name: montant_ht_mad_signe, data_type: "numeric(28,10)", description: "Montant HT en MAD, au taux de la facture.", data_tests: [not_null]}
       - {name: charge_le, data_type: timestamp with time zone}
+
+  - name: fct_factures_deposees
+    description: >
+      Factures fournisseurs déposées au service des achats (application archive),
+      comparées à leur bon de commande Sage X3. Grain : une facture déposée.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [id_depot]
+    columns:
+      - {name: id_depot, data_type: bigint, data_tests: [unique, not_null]}
+      - {name: mois, data_type: date}
+      - {name: numero_commande, data_type: text}
+      - {name: commande_trouvee, data_type: boolean, description: "Le bon de commande existe dans Sage X3."}
+      - {name: cle_fournisseur, data_type: text}
+      - {name: nom_fournisseur, data_type: text}
+      - {name: numero_facture_fournisseur, data_type: text}
+      - {name: date_facture, data_type: date}
+      - {name: date_depot, data_type: date}
+      - {name: jours_avant_depot, data_type: integer, description: "Jours entre la date de la facture et son dépôt."}
+      - {name: type_facture, data_type: text}
+      - {name: montant_ttc_commande, data_type: "numeric(18,2)"}
+      - {name: montant_ttc_facture, data_type: "numeric(18,2)"}
+      - {name: ecart_ttc, data_type: "numeric(18,2)", description: "Facture - bon de commande, TTC."}
+      - {name: ecart_pct, data_type: "numeric(12,4)"}
+      - name: statut_ecart
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['conforme', 'au-dessus de la commande', 'en dessous de la commande', 'sans commande']
+
+  - name: agg_demandes_prix_fournisseur
+    description: >
+      Demandes de prix envoyées par e-mail aux fournisseurs (application IA) et
+      réponses reçues. Grain : un fournisseur × un mois.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [cle_fournisseur, mois]
+    columns:
+      - {name: cle_fournisseur, data_type: text}
+      - {name: nom_fournisseur, data_type: text}
+      - {name: mois, data_type: date}
+      - {name: envoyees, data_type: integer}
+      - {name: repondues, data_type: integer}
+      - {name: en_attente_envoi, data_type: integer}
+      - {name: demandes_achat, data_type: integer}
+      - name: taux_reponse
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+
+  - name: agg_validations_da_role
+    description: >
+      Validations des demandes d'achat par rôle de valideur : traitées, en attente,
+      restées sans réponse (lien expiré). Grain : un rôle.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [role_valideur]
+    columns:
+      - {name: role_valideur, data_type: text}
+      - {name: sollicitations, data_type: integer}
+      - {name: traitees, data_type: integer}
+      - {name: en_attente, data_type: integer}
+      - {name: sans_reponse, data_type: integer}
+      - {name: demandes_achat, data_type: integer}
+      - name: taux_reponse
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - {name: derniere_sollicitation, data_type: timestamp}
