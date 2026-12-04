@@ -16,6 +16,7 @@ Le jeton dit d'où vient le compte (« src ») : chaque requête le relit au bon
 
 from __future__ import annotations
 
+import hmac
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -59,7 +60,8 @@ class Utilisateur:
     representant: str | None = None
     # Comptes de l'annuaire : tous leurs rôles (un responsable de plusieurs départements)
     roles: frozenset[str] = frozenset()
-    source: str = "local"  # « local » (api.utilisateurs) ou « annuaire » (gestionUsers)
+    # « local » (api.utilisateurs), « annuaire » (gestionUsers) ou « test » (.env, dev seulement)
+    source: str = "local"
 
     @property
     def roles_effectifs(self) -> frozenset[str]:
@@ -86,13 +88,28 @@ def mot_de_passe_correct(empreinte_stockee: str, mot_de_passe: str) -> bool:
         return False
 
 
+def _utilisateur_test(parametres: ParametresApi) -> Utilisateur:
+    return Utilisateur(parametres.compte_test or "", parametres.api_compte_test_role, source="test")
+
+
 def authentifier(
-    entrepot: Entrepot, identifiant: str, mot_de_passe: str, annuaire: Annuaire | None = None
+    entrepot: Entrepot,
+    identifiant: str,
+    mot_de_passe: str,
+    annuaire: Annuaire | None = None,
+    parametres: ParametresApi | None = None,
 ) -> Utilisateur | None:
     """Le compte, si l'identifiant existe, est actif et le mot de passe est le bon.
 
-    Compte local d'abord ; sinon, l'annuaire de l'usine (s'il est branché).
+    Compte de test (.env, dev seulement) d'abord ; puis compte local ; sinon,
+    l'annuaire de l'usine (s'il est branché).
     """
+    if parametres is not None and parametres.compte_test == identifiant.strip().lower():
+        attendu = parametres.api_compte_test_mot_de_passe
+        correct = attendu is not None and hmac.compare_digest(
+            attendu.get_secret_value().encode(), mot_de_passe.encode()
+        )
+        return _utilisateur_test(parametres) if correct else None
     lignes = entrepot.lire(REQUETE_COMPTE, {"identifiant": identifiant.strip().lower()})
     if not lignes:
         if annuaire is not None:
@@ -161,6 +178,13 @@ def utilisateur_courant(
         )
     except jwt.PyJWTError as erreur:
         raise _REFUS from erreur
+    if contenu.get("src") == "test":
+        # Compte de test : valable tant qu'il reste défini dans .env (et jamais en production)
+        if parametres.compte_test is None or contenu["sub"] != parametres.compte_test:
+            raise _REFUS
+        utilisateur = _utilisateur_test(parametres)
+        request.state.utilisateur = utilisateur
+        return utilisateur
     if contenu.get("src") == "annuaire":
         # Compte de l'annuaire : relu (5 minutes de cache) ; désactivé ou plus responsable, refusé
         if annuaire is None:

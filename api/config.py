@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 FICHIER_ENV = Path(__file__).resolve().parents[1] / ".env"
@@ -47,6 +47,12 @@ class ParametresApi(BaseSettings):
     # lu avec le compte USINE_… de la copie
     api_annuaire: bool = True
 
+    # Compte de test, pour essayer toutes les pages en développement : défini
+    # seulement dans .env, il n'existe dans aucune base. Refusé en production.
+    api_compte_test: str | None = None
+    api_compte_test_mot_de_passe: SecretStr | None = None
+    api_compte_test_role: str = "direction"
+
     # Tentatives de connexion échouées avant blocage temporaire (réponse 429)
     api_tentatives_par_compte: int = 5
     api_tentatives_par_adresse: int = 20
@@ -62,6 +68,28 @@ class ParametresApi(BaseSettings):
                 '"import secrets; print(secrets.token_urlsafe(48))")'
             )
         return valeur
+
+    @model_validator(mode="after")
+    def _compte_test_en_dev_seulement(self) -> ParametresApi:
+        if not self.api_compte_test:
+            return self
+        if self.analytix_env == "prod":
+            raise ValueError("API_COMPTE_TEST est interdit en production (ANALYTIX_ENV=prod)")
+        mot_de_passe = self.api_compte_test_mot_de_passe
+        if mot_de_passe is None or len(mot_de_passe.get_secret_value()) < 12:
+            raise ValueError("API_COMPTE_TEST_MOT_DE_PASSE : au moins 12 caractères")
+        from api.roles import ROLES
+
+        if self.api_compte_test_role not in ROLES:
+            raise ValueError(f"API_COMPTE_TEST_ROLE inconnu : {self.api_compte_test_role}")
+        return self
+
+    @property
+    def compte_test(self) -> str | None:
+        """Identifiant du compte de test (en minuscules), s'il est défini et autorisé."""
+        if not self.api_compte_test or self.analytix_env == "prod":
+            return None
+        return self.api_compte_test.strip().lower()
 
     @property
     def documentation_ouverte(self) -> bool:

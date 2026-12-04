@@ -64,7 +64,7 @@ def jeton(
         )
 
     try:
-        utilisateur = authentifier(entrepot, identifiant, formulaire.password, annuaire)
+        utilisateur = authentifier(entrepot, identifiant, formulaire.password, annuaire, parametres)
     except Exception as erreur:  # noqa: BLE001 - annuaire (serveur de l'usine) injoignable
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
