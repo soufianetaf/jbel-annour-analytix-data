@@ -60,3 +60,26 @@ sources:
     tables:
       - name: depot_facture
         description: "Une ligne = une facture fournisseur déposée, avec son bon de commande (sans les PDF)."
+
+  - name: preparation
+    description: >
+      Base Preparation_prod : recette des doseurs d'argile et d'additifs, argile
+      préparée, tonnage et heures de marche (ingestion.usine_preparation). Les
+      consommations et la production sont cumulées depuis le début de la journée.
+    schema: raw_preparation
+    loaded_at_field: _charge_le
+    freshness:
+      warn_after: {count: 4, period: hour}
+      error_after: {count: 24, period: hour}
+    tables:
+      - {name: recette_ds1, description: "Doseur d'argile 1 (sans le nom de l'opérateur)."}
+      - {name: recette_ds2, description: "Doseur d'argile 2."}
+      - {name: recette_ds3, description: "Doseur d'argile 3."}
+      - {name: recette_ds4, description: "Doseur d'argile 4."}
+      - {name: recette_ds5, description: "Doseur d'argile 5."}
+      - {name: recette_ds6, description: "Doseur d'argile 6."}
+      - {name: recette_ds_charbon, description: "Doseur de charbon."}
+      - {name: recette_ds_cocke_brute, description: "Doseur de coke brut."}
+      - {name: recette_ds_biomasse, description: "Doseur de biomasse."}
+      - {name: consomation_additifs, description: "Argile préparée et additifs consommés, cumulés depuis le début de la journée."}
+      - {name: prod_vs1_2_c3, description: "Tonnage préparé et heures de marche, d'arrêt et à vide, cumulés depuis le début de la journée."}

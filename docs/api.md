@@ -82,7 +82,7 @@ La **seule** table des droits est `api/roles.py`. Chaque route déclare son doma
 | ventes | direction, commercial, finance, représentant (**ses ventes seulement**) | `/v1/ventes/ca-mensuel`, `/v1/ventes/clients`, `/v1/ventes/cycle-mois`, `/v1/ventes/livre-non-facture`, `/v1/ventes/livre-non-facture/resume` |
 | finance | direction, finance | `/v1/finance/compte-de-resultat`, `/v1/finance/creances`, `/v1/finance/tresorerie` |
 | achats | direction, achats, finance | `/v1/achats/mois`, `/v1/achats/fournisseurs`, `/v1/achats/factures-deposees`, `/v1/achats/demandes-prix`, `/v1/achats/validations-da`, `/v1/stock/sites`, `/v1/stock/articles`, `/v1/stock/equilibre-briques` |
-| production | direction, production, maintenance | `/v1/production/postes`, `/v1/machines/jour`, `/v1/machines/performance`, `/v1/energie/jour`, `/v1/energie/machines`, `/v1/energie/compteurs-mois`, `/v1/energie/prix`, `/v1/qualite/chariots`, `/v1/qualite/pertes-poids` |
+| production | direction, production, maintenance | `/v1/production/postes`, `/v1/machines/jour`, `/v1/machines/performance`, `/v1/energie/jour`, `/v1/energie/machines`, `/v1/energie/compteurs-mois`, `/v1/energie/prix`, `/v1/production/preparation-mois`, `/v1/production/preparation-recettes`, `/v1/qualite/chariots`, `/v1/qualite/pertes-poids` |
 | maintenance | direction, maintenance, production | `/v1/maintenance/zones`, `/v1/maintenance/interventions`, `/v1/maintenance/fiabilite`, `/v1/maintenance/equipements`, `/v1/maintenance/types-panne` |
 | cout_revient | direction, finance | `/v1/cout-revient/mois`, `/v1/cout-revient/marges` |
 | direction | direction, finance | `/v1/direction/mois`, `/v1/direction/alertes` |

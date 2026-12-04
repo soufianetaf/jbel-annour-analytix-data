@@ -68,6 +68,7 @@ def colonnes_absentes_de_raw(colonnes_raw: dict[tuple[str, str], set[str]]) -> l
         usine_machines,
         usine_magasin,
         usine_maintenance,
+        usine_preparation,
         usine_production,
         usine_qualite,
         x3_achats,
@@ -84,6 +85,7 @@ def colonnes_absentes_de_raw(colonnes_raw: dict[tuple[str, str], set[str]]) -> l
     groupes += [(tables, cible) for _, tables, cible in usine_magasin.COPIES]
     groupes += [(tables, cible) for _, tables, cible in usine_achats.COPIES]
     groupes += [(usine_production.TABLES, usine_production.PRODUCTION)]
+    groupes += [(usine_preparation.TABLES, usine_preparation.PREPARATION)]
     groupes += [(tables, cible) for _, tables, cible in usine_machines.COPIES]
     groupes += [(usine_electricite.TABLES, usine_electricite.ELECTRICITE)]
     groupes += [(usine_qualite.TABLES, usine_qualite.QUALITE)]

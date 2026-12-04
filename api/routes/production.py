@@ -292,3 +292,83 @@ def compteurs_mois(_: Lecteur, entrepot: Base, p: Dates):
         """,
         {"debut": p.debut, "fin": p.fin},
     )
+
+
+# ─── Préparation de l'argile et recettes (docs/indicateurs/preparation.md) ────────
+
+
+class PreparationMois(BaseModel):
+    mois: date
+    jours: int
+    part_toualaa: float | None
+    part_el_gara: float | None
+    part_ben_slimane: float | None
+    part_recycles: float | None
+    additifs_pour_100_kg: float | None
+    argile_preparee: float | None
+    heures_vide_broyeurs: float | None
+    kwh_par_tonne: float | None
+
+
+@routeur.get(
+    "/production/preparation-mois",
+    response_model=list[PreparationMois],
+    summary="Recette de la préparation (part de chaque argile, additifs) et préparation, par mois",
+)
+def preparation_mois(_: Lecteur, entrepot: Base, p: Dates):
+    # Moyennes par jour ; argile préparée et marche à vide : journées complètes seulement
+    return entrepot.lire(
+        """
+        SELECT date_trunc('month', jour)::date                              AS mois,
+               count(*)                                                     AS jours,
+               avg(part_toualaa)                                            AS part_toualaa,
+               avg(part_el_gara)                                            AS part_el_gara,
+               avg(part_ben_slimane)                                        AS part_ben_slimane,
+               avg(part_recycles)                                           AS part_recycles,
+               avg(additifs_pour_100_kg)                                    AS additifs_pour_100_kg,
+               avg(argile_preparee) FILTER (WHERE journee_complete)         AS argile_preparee,
+               avg(heures_vide_broyeurs) FILTER (WHERE journee_complete)    AS heures_vide_broyeurs,
+               avg(kwh_par_tonne)                                           AS kwh_par_tonne
+        FROM marts.agg_preparation_jour
+        WHERE jour BETWEEN %(debut)s AND %(fin)s
+        GROUP BY 1
+        ORDER BY 1
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )
+
+
+class ResultatsRecette(BaseModel):
+    part_recycles_tranche: str
+    argile_principale: str
+    jours: int
+    kwh_par_tonne: float | None
+    coke_kg_par_tonne_four: float | None
+    perte_cuisson: float | None
+
+
+@routeur.get(
+    "/production/preparation-recettes",
+    response_model=list[ResultatsRecette],
+    summary="Électricité, coke et pertes à la cuisson selon la recette (jours mesurés)",
+)
+def preparation_recettes(_: Lecteur, entrepot: Base, p: Dates):
+    # Corrélation, pas preuve : la saison et la cadence jouent aussi
+    return entrepot.lire(
+        """
+        SELECT CASE WHEN part_recycles IS NULL OR part_recycles = 0 THEN '0 - sans recyclés'
+                    WHEN part_recycles < 0.15 THEN '1 - moins de 15 % de recyclés'
+                    ELSE '2 - 15 % de recyclés ou plus' END                AS part_recycles_tranche,
+               coalesce(argile_principale, 'Non mesurée')                  AS argile_principale,
+               count(*)                                                    AS jours,
+               avg(kwh_par_tonne)                                          AS kwh_par_tonne,
+               avg(coke_kg_par_tonne_four)                        AS coke_kg_par_tonne_four,
+               avg(perte_cuisson)                                          AS perte_cuisson
+        FROM marts.agg_preparation_jour
+        WHERE jour BETWEEN %(debut)s AND %(fin)s AND kwh_par_tonne IS NOT NULL
+          AND kwh_par_tonne BETWEEN 15 AND 80
+        GROUP BY 1, 2
+        ORDER BY 1, 2
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )

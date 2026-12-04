@@ -57,3 +57,53 @@ models:
       - {name: motif_exclusion, data_type: text, description: "supprimée, incomplète ou doublon ; vide si retenue."}
       - {name: saisies_du_poste, data_type: integer, description: "Nombre de fiches saisies pour ce poste."}
       - {name: cree_le, data_type: timestamp}
+
+  - name: agg_preparation_jour
+    description: >
+      Préparation de l'argile par jour : recette (part de chaque argile, recyclés,
+      additifs), ce que la préparation a fait (argile préparée, heures de marche et
+      à vide) et les résultats de l'usine le même jour (kWh et coke par tonne,
+      pertes de poids). Grain : un jour. Définitions : docs/indicateurs/preparation.md
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [jour]
+    columns:
+      - {name: jour, data_type: date}
+      - {name: releves_recette, data_type: integer}
+      - {name: argile_kg_par_m, data_type: "numeric(10,3)", description: "Débit total d'argile sur le convoyeur C3, moyenne des relevés du jour."}
+      - name: part_toualaa
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: part_el_gara
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: part_ben_slimane
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: part_recycles
+        data_type: "numeric(6,4)"
+        description: "Casse cuite + rebuts courts et casse sèche recyclés."
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - {name: argile_principale, data_type: text}
+      - {name: additifs_pour_100_kg, data_type: "numeric(8,3)", description: "(Coke + biomasse + charbon) / argile × 100, en débit."}
+      - {name: coke_pour_100_kg, data_type: "numeric(8,3)"}
+      - {name: biomasse_pour_100_kg, data_type: "numeric(8,3)"}
+      - {name: journee_complete, data_type: boolean, description: "Dernier relevé du jour après 22 h : les totaux couvrent la journée."}
+      - {name: argile_preparee, data_type: "numeric(14,3)", description: "Unité de l'application (tonnes, à confirmer)."}
+      - {name: coke_consomme, data_type: "numeric(12,3)"}
+      - {name: grignon_consomme, data_type: "numeric(12,3)"}
+      - {name: tonnage_prepare, data_type: "numeric(14,3)"}
+      - {name: heures_marche, data_type: "numeric(8,2)"}
+      - {name: heures_vide_broyeurs, data_type: "numeric(8,2)", description: "Heures de marche à vide des deux broyeurs."}
+      - {name: heures_vide_melangeurs, data_type: "numeric(8,2)"}
+      - {name: tonnes_cuites, data_type: "numeric(18,3)"}
+      - {name: kwh_par_tonne, data_type: "numeric(12,3)"}
+      - {name: coke_kg_par_tonne_four, data_type: "numeric(12,3)"}
+      - {name: perte_sechage, data_type: "numeric(8,4)"}
+      - {name: perte_cuisson, data_type: "numeric(8,4)"}
