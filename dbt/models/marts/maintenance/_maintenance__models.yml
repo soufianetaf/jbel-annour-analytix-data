@@ -167,6 +167,98 @@ models:
       - {name: mttr_minutes, data_type: "numeric(10,1)", description: "Temps moyen de réparation : minutes d'arrêt / pannes."}
       - {name: mtbf_heures, data_type: "numeric(10,1)", description: "Temps moyen entre deux pannes : heures de marche / pannes."}
 
+  - name: agg_equipements_seuils
+    description: >
+      Équipements mesurés par les checklists d'atelier : part des mesures hors de leurs
+      seuils, dernière mesure et diagnostic (seuil à revoir, dérive à surveiller, dans
+      les seuils). Grain : une zone × un équipement. Définitions : docs/indicateurs/maintenance_predictive.md
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [zone, equipement]
+    columns:
+      - {name: zone, data_type: text}
+      - {name: equipement, data_type: text}
+      - {name: mesures, data_type: integer}
+      - {name: mesures_hors_seuil, data_type: integer}
+      - name: part_hors_seuil
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - {name: mesures_30j, data_type: integer}
+      - {name: part_hors_seuil_30j, data_type: "numeric(6,4)"}
+      - {name: derniere_mesure, data_type: date}
+      - {name: derniere_valeur, data_type: "numeric(14,3)"}
+      - {name: seuil_bas, data_type: "numeric(14,3)"}
+      - {name: seuil_haut, data_type: "numeric(14,3)"}
+      - {name: unite, data_type: text}
+      - {name: derniere_hors_seuil, data_type: boolean}
+      - name: diagnostic
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['seuil à revoir', 'dérive à surveiller', 'dans les seuils']
+
+  - name: agg_etageres
+    description: "État de chaque étagère d'après ses contrôles (à réparer, à surveiller, bonne). Grain : une étagère."
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [numero_etagere]
+    columns:
+      - {name: numero_etagere, data_type: integer}
+      - {name: controles, data_type: integer}
+      - {name: controles_avec_defaut, data_type: integer}
+      - {name: dernier_controle, data_type: date}
+      - {name: defauts_structure_dernier, data_type: integer, description: "Galet, roulement, axe, châssis en défaut au dernier contrôle."}
+      - {name: plateaux_defectueux_dernier, data_type: integer}
+      - name: etat
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['à réparer', 'à surveiller', 'bonne']
+
+  - name: fct_travaux_methodes
+    description: "Carnet des travaux des Méthodes, avec l'ancienneté des travaux ouverts. Grain : un travail."
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [id_travail]
+    columns:
+      - {name: id_travail, data_type: bigint, data_tests: [unique, not_null]}
+      - {name: zone, data_type: text}
+      - {name: equipement, data_type: text}
+      - {name: numero_ot, data_type: text}
+      - {name: code_article, data_type: text}
+      - {name: statut, data_type: text}
+      - {name: priorite, data_type: text}
+      - {name: type_travail, data_type: text}
+      - {name: duree_prevue_h, data_type: "numeric(8,2)"}
+      - {name: date_creation, data_type: date}
+      - {name: date_realisation, data_type: date}
+      - {name: est_ouvert, data_type: boolean}
+      - {name: age_jours, data_type: integer}
+
+  - name: agg_monobloc_mois
+    description: "Interventions sur le monobloc (GMAO) par machine, type et mois. Grain : un mois × une machine × un type."
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [mois, machine, type_intervention]
+    columns:
+      - {name: mois, data_type: date}
+      - {name: machine, data_type: text}
+      - {name: type_intervention, data_type: text}
+      - {name: interventions, data_type: integer}
+      - {name: heures, data_type: "numeric(10,2)"}
+      - {name: quantite_changee, data_type: integer}
+
 unit_tests:
   - name: fiabilite_mttr_et_mtbf
     description: >

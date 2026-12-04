@@ -44,3 +44,31 @@ sources:
     tables:
       - name: demandes_intervention
         description: "Demandes d'intervention, de la panne à la remise en service."
+
+  - name: maintenance_controles
+    description: >
+      Contrôles d'atelier de l'ancienne base « maintenance », schéma « dbo » :
+      checklists électriques (mesure, seuil bas, seuil haut) et contrôles des
+      étagères (ingestion.usine_maintenance). Sans contrôleur ni remarque.
+    schema: raw_maintenance_controles
+    loaded_at_field: _charge_le
+    tables:
+      - {name: checklists, description: "Fiches de checklist : zone, date, unités."}
+      - {name: checklist_details, description: "Une mesure par équipement, avec ses seuils bas (lsp) et haut (hsp)."}
+      - {name: affectations, description: "Équipements mesurés, par zone."}
+      - {name: fiches_controle_etageres, description: "Fiches de contrôle des étagères."}
+      - {name: controle_etageres, description: "Une ligne par étagère contrôlée : vrai = défaut sur l'élément."}
+
+  - name: methodes
+    description: "Carnet des travaux des Méthodes (sans anomalie, action, rapport ni intervenant)."
+    schema: raw_methodes
+    loaded_at_field: _charge_le
+    tables:
+      - {name: travaux, description: "Un travail à faire : zone, équipement, priorité, statut, durée prévue."}
+
+  - name: gmao
+    description: "GMAO : interventions sur le monobloc (sans technicien ni photos)."
+    schema: raw_gmao
+    loaded_at_field: _charge_le
+    tables:
+      - {name: monobloc, description: "Une intervention : machine, préventive ou corrective, début, fin, quantité changée."}

@@ -196,3 +196,107 @@ def types_panne(
         """,
         {"debut": p.debut, "fin": p.fin, "zone": zone},
     )
+
+
+# ─── Maintenance prédictive (docs/indicateurs/maintenance_predictive.md) ──────────
+
+
+class EquipementSeuils(BaseModel):
+    zone: str
+    equipement: str
+    mesures: int
+    part_hors_seuil: float | None
+    part_hors_seuil_30j: float | None
+    derniere_mesure: date | None
+    derniere_valeur: float | None
+    seuil_bas: float | None
+    seuil_haut: float | None
+    unite: str | None
+    diagnostic: str
+
+
+@routeur.get(
+    "/seuils",
+    response_model=list[EquipementSeuils],
+    summary="Équipements mesurés : part hors seuils et diagnostic (dérive, seuil à revoir)",
+)
+def seuils(
+    _: Annotated[Utilisateur, Depends(exiger_domaine("maintenance"))],
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+    zone: Annotated[str | None, Query()] = None,
+) -> list[dict]:
+    return entrepot.lire(
+        """
+        SELECT zone, equipement, mesures, part_hors_seuil, part_hors_seuil_30j, derniere_mesure,
+               derniere_valeur, seuil_bas, seuil_haut, unite, diagnostic
+        FROM marts.agg_equipements_seuils
+        WHERE (%(zone)s::text IS NULL OR zone = %(zone)s)
+        ORDER BY CASE diagnostic WHEN 'dérive à surveiller' THEN 0
+                                 WHEN 'seuil à revoir' THEN 1 ELSE 2 END,
+                 part_hors_seuil_30j DESC NULLS LAST
+        """,
+        {"zone": zone},
+    )
+
+
+class Etagere(BaseModel):
+    numero_etagere: int
+    controles: int
+    controles_avec_defaut: int
+    dernier_controle: date | None
+    defauts_structure_dernier: int | None
+    plateaux_defectueux_dernier: int | None
+    etat: str
+
+
+@routeur.get(
+    "/etageres",
+    response_model=list[Etagere],
+    summary="État de chaque étagère d'après ses contrôles (à réparer d'abord)",
+)
+def etageres(
+    _: Annotated[Utilisateur, Depends(exiger_domaine("maintenance"))],
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+) -> list[dict]:
+    return entrepot.lire(
+        """
+        SELECT numero_etagere, controles, controles_avec_defaut, dernier_controle,
+               defauts_structure_dernier, plateaux_defectueux_dernier, etat
+        FROM marts.agg_etageres
+        ORDER BY CASE etat WHEN 'à réparer' THEN 0 WHEN 'à surveiller' THEN 1 ELSE 2 END,
+                 plateaux_defectueux_dernier DESC, numero_etagere
+        """
+    )
+
+
+class TravailMethodes(BaseModel):
+    zone: str | None
+    equipement: str | None
+    numero_ot: str | None
+    statut: str | None
+    priorite: str | None
+    duree_prevue_h: float | None
+    date_creation: date | None
+    age_jours: int | None
+
+
+@routeur.get(
+    "/travaux-methodes",
+    response_model=list[TravailMethodes],
+    summary="Travaux ouverts du carnet des Méthodes (critiques et plus anciens d'abord)",
+)
+def travaux_methodes(
+    _: Annotated[Utilisateur, Depends(exiger_domaine("maintenance"))],
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+    zone: Annotated[str | None, Query()] = None,
+) -> list[dict]:
+    return entrepot.lire(
+        """
+        SELECT zone, equipement, numero_ot, statut, priorite, duree_prevue_h, date_creation,
+               age_jours
+        FROM marts.fct_travaux_methodes
+        WHERE est_ouvert AND (%(zone)s::text IS NULL OR zone = %(zone)s)
+        ORDER BY CASE priorite WHEN 'critique' THEN 0 ELSE 1 END, age_jours DESC NULLS LAST
+        """,
+        {"zone": zone},
+    )

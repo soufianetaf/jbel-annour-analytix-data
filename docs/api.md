@@ -83,7 +83,7 @@ La **seule** table des droits est `api/roles.py`. Chaque route déclare son doma
 | finance | direction, finance | `/v1/finance/compte-de-resultat`, `/v1/finance/creances`, `/v1/finance/tresorerie` |
 | achats | direction, achats, finance | `/v1/achats/mois`, `/v1/achats/fournisseurs`, `/v1/achats/factures-deposees`, `/v1/achats/demandes-prix`, `/v1/achats/validations-da`, `/v1/stock/sites`, `/v1/stock/articles`, `/v1/stock/equilibre-briques` |
 | production | direction, production, maintenance | `/v1/production/postes`, `/v1/machines/jour`, `/v1/machines/performance`, `/v1/energie/jour`, `/v1/energie/machines`, `/v1/energie/compteurs-mois`, `/v1/energie/prix`, `/v1/production/preparation-mois`, `/v1/production/preparation-recettes`, `/v1/qualite/chariots`, `/v1/qualite/pertes-poids` |
-| maintenance | direction, maintenance, production | `/v1/maintenance/zones`, `/v1/maintenance/interventions`, `/v1/maintenance/fiabilite`, `/v1/maintenance/equipements`, `/v1/maintenance/types-panne` |
+| maintenance | direction, maintenance, production | `/v1/maintenance/zones`, `/v1/maintenance/interventions`, `/v1/maintenance/fiabilite`, `/v1/maintenance/equipements`, `/v1/maintenance/types-panne`, `/v1/maintenance/seuils`, `/v1/maintenance/etageres`, `/v1/maintenance/travaux-methodes` |
 | cout_revient | direction, finance | `/v1/cout-revient/mois`, `/v1/cout-revient/marges` |
 | direction | direction, finance | `/v1/direction/mois`, `/v1/direction/alertes` |
 | rh | direction, rh | `/v1/rh/effectifs`, `/v1/rh/presence`, `/v1/rh/pointage-jour`, `/v1/rh/pointage-services` |
