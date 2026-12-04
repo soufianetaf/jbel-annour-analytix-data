@@ -238,6 +238,38 @@ models:
       - {name: jours_median_expedition_facture, data_type: "numeric(8,1)"}
       - {name: livraisons_facturees, data_type: integer}
       - {name: montant_livre_non_facture, data_type: "numeric(28,2)"}
+
+  - name: fct_livraisons_planifiees
+    description: >
+      Planning des livraisons de l'ADV : voyages prévus et livrés par commande client,
+      statut et retard. Grain : une commande à livrer. Définitions : docs/indicateurs/livraisons_transport.md
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [id_livraison_planifiee]
+    columns:
+      - {name: id_livraison_planifiee, data_type: bigint, data_tests: [unique, not_null]}
+      - {name: date_saisie, data_type: date}
+      - {name: date_prevue, data_type: date}
+      - {name: mois, data_type: date}
+      - {name: client, data_type: text}
+      - {name: article, data_type: text}
+      - {name: destination, data_type: text}
+      - {name: numero_bc_client, data_type: text}
+      - {name: numero_commande, data_type: text}
+      - {name: voyages_prevus, data_type: integer}
+      - {name: voyages_livres, data_type: integer}
+      - {name: voyages_restants, data_type: integer}
+      - name: statut
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['livrée', 'partielle', 'non livrée']
+      - {name: en_retard, data_type: boolean}
+      - {name: jours_retard, data_type: integer}
+
 unit_tests:
   - name: ventes_avoir_negatif_et_pro_forma_exclue
     description: >

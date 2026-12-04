@@ -61,6 +61,10 @@ sources:
         description: "Lignes de factures fournisseurs (PINVOICED), en liste fermée."
       - name: bpsupplier
         description: "Fiches fournisseurs (BPSUPPLIER), sans banque."
+      - name: xtrarh
+        description: "Bons de transport de l'argile (XTRARH) : carrière, transporteur, distance. Sans magasinier ni observation."
+      - name: xtrard
+        description: "Trajets des camions d'argile (XTRARD) : date, camion, entrée, sortie, tonnes. Sans CIN du chauffeur."
       - name: sorder
         description: "Entêtes de commandes clients (SORDER), sans adresse ni contact."
       - name: sorderq

@@ -243,7 +243,7 @@ def test_les_routes_testees_sont_celles_publiees(client):
     testees = {f"/{VERSION}{route.path}" for route in _routes_get()}
     assert testees == publiees
     # 32 routes de données au 26/11/2026 : à relever quand on en ajoute
-    assert len(_routes_protegees(client)) >= 44
+    assert len(_routes_protegees(client)) >= 46
 
 
 def test_toutes_les_routes_de_donnees_exigent_une_connexion(client):
@@ -300,6 +300,16 @@ def test_representant_filtre_sur_les_livraisons(client, entrepot):
         sql, parametres = entrepot.requetes[-1]
         assert "representant = %(representant)s" in sql, chemin
         assert parametres["representant"] == "R012", chemin
+
+
+def test_representant_ne_voit_pas_le_planning_des_livraisons(client, entrepot):
+    """Le planning de l'ADV n'indique pas le représentant : rien, plutôt que tous les clients."""
+    entete = _entete(client, "compte.representant")
+    avant = len(entrepot.requetes)
+    reponse = client.get("/v1/ventes/livraisons-planifiees", headers=entete)
+    assert reponse.status_code == 200
+    assert reponse.json() == []
+    assert not any("fct_livraisons_planifiees" in sql for sql, _ in entrepot.requetes[avant:])
 
 
 def test_commercial_voit_tous_les_representants(client, entrepot):

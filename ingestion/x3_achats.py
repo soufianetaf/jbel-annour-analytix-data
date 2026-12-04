@@ -14,10 +14,13 @@ Utilisation, depuis la racine du dépôt :
     BASE1.PINVOICE    entêtes de factures fournisseurs → raw_x3.pinvoice
     BASE1.PINVOICED   lignes de factures fournisseurs  → raw_x3.pinvoiced
     BASE1.BPSUPPLIER  fiches fournisseurs           → raw_x3.bpsupplier
+    BASE1.XTRARH      bons de transport de l'argile (carrière, transporteur) → raw_x3.xtrarh
+    BASE1.XTRARD      trajets des camions (date, entrée, sortie, tonnes)     → raw_x3.xtrard
 
 Toutes ces tables font moins de 100 000 lignes : copie complète à chaque
 passage. Listes fermées partout : ni banque du fournisseur, ni nom ou
-adresse des tiers sur les documents, ni texte libre.
+adresse des tiers sur les documents, ni texte libre. Transport de l'argile :
+ni CIN du chauffeur (XCIN), ni magasinier (XMAG), ni observation.
 """
 
 from __future__ import annotations
@@ -227,6 +230,39 @@ TABLES = (
             "ACCCOD_0",  # code comptable
             "ENAFLG_0",  # actif
             *_SUIVI,
+        ),
+    ),
+    # Transport de l'argile des carrières vers l'usine : un bon par transporteur et
+    # carrière, une ligne par trajet de camion. XMAT = immatriculation du camion.
+    TableX3(
+        nom="XTRARH",
+        cle=("XBNT_0",),
+        montant="XDIST_0",
+        seulement=(
+            "XBNT_0",  # bon de transport
+            "XDAT_0",
+            "XCAR_0",  # carrière
+            "XDIST_0",  # distance carrière → usine, km
+            "XCODT_0",  # code du transporteur
+            "XTR_0",  # transporteur (entreprise)
+            "XTYPE_0",
+            "UPDDATTIM_0",
+        ),
+    ),
+    TableX3(
+        nom="XTRARD",
+        cle=("XBNT_0", "XLIN_0"),
+        montant="XQTE_0",
+        seulement=(
+            "XBNT_0",
+            "XLIN_0",
+            "XDATL_0",  # date du trajet
+            "XMAT_0",  # immatriculation du camion
+            "XHENT_0",  # heure d'entrée à l'usine (HHMM)
+            "XHSOR_0",  # heure de sortie (HHMM)
+            "XKM_0",  # compteur kilométrique du camion
+            "XQTE_0",  # tonnes
+            "UPDDATTIM_0",
         ),
     ),
 )

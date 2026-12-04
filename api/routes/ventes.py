@@ -209,3 +209,43 @@ def resume_livre_non_facture(
         "montant_plus_15_jours": 0.0,
     }
     return lignes[0] if lignes else vide
+
+
+class LivraisonPlanifiee(BaseModel):
+    mois: date
+    date_prevue: date | None
+    client: str | None
+    destination: str | None
+    article: str | None
+    voyages_prevus: int
+    voyages_livres: int
+    voyages_restants: int
+    statut: str
+    en_retard: bool
+    jours_retard: int | None
+
+
+@routeur.get(
+    "/livraisons-planifiees",
+    response_model=list[LivraisonPlanifiee],
+    summary="Planning des livraisons de l'ADV : voyages prévus et livrés, retards",
+)
+def livraisons_planifiees(
+    utilisateur: Lecteur,
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+    p: Annotated[Periode, Depends(periode)],
+) -> list[dict]:
+    # Le planning n'indique pas le représentant : un représentant n'y voit rien,
+    # plutôt que les livraisons de tous les clients
+    if utilisateur.role == "representant":
+        return []
+    return entrepot.lire(
+        """
+        SELECT mois, date_prevue, client, destination, article, voyages_prevus, voyages_livres,
+               voyages_restants, statut, en_retard, jours_retard
+        FROM marts.fct_livraisons_planifiees
+        WHERE coalesce(date_prevue, date_saisie) BETWEEN %(debut)s AND %(fin)s
+        ORDER BY en_retard DESC, jours_retard DESC NULLS LAST, date_prevue
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )

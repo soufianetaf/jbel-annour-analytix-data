@@ -205,3 +205,23 @@ models:
         data_tests:
           - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
       - {name: derniere_sollicitation, data_type: timestamp}
+
+  - name: agg_transport_argile_mois
+    description: >
+      Transport de l'argile des carrières vers l'usine (Sage X3) : trajets, tonnes,
+      tonnes-km et temps des camions dans l'usine. Grain : une carrière × un transporteur × un mois.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [mois, carriere, transporteur]
+    columns:
+      - {name: mois, data_type: date}
+      - {name: carriere, data_type: text}
+      - {name: transporteur, data_type: text}
+      - {name: trajets, data_type: integer}
+      - {name: camions, data_type: integer}
+      - {name: tonnes, data_type: "numeric(14,2)"}
+      - {name: tonnes_km, data_type: "numeric(16,1)"}
+      - {name: distance_km, data_type: "numeric(8,1)"}
+      - {name: minutes_sur_site, data_type: "numeric(8,1)", description: "Temps moyen d'un camion dans l'usine, de l'entrée à la sortie."}

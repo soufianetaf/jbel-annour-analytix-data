@@ -248,3 +248,31 @@ def validations_da(_: Lecteur, entrepot: Base):
         ORDER BY sans_reponse DESC
         """
     )
+
+
+class TransportArgile(BaseModel):
+    mois: date
+    carriere: str
+    transporteur: str
+    trajets: int
+    camions: int
+    tonnes: float | None
+    tonnes_km: float | None
+    distance_km: float | None
+
+
+@routeur.get(
+    "/achats/transport-argile",
+    response_model=list[TransportArgile],
+    summary="Transport de l'argile des carrières vers l'usine : trajets, tonnes, tonnes-km",
+)
+def transport_argile(_: Lecteur, entrepot: Base, p: Annotated[Periode, Depends(periode)]):
+    return entrepot.lire(
+        """
+        SELECT mois, carriere, transporteur, trajets, camions, tonnes, tonnes_km, distance_km
+        FROM marts.agg_transport_argile_mois
+        WHERE mois BETWEEN date_trunc('month', %(debut)s::date) AND %(fin)s
+        ORDER BY mois, tonnes DESC NULLS LAST
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )

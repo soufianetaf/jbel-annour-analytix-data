@@ -83,3 +83,13 @@ sources:
       - {name: recette_ds_biomasse, description: "Doseur de biomasse."}
       - {name: consomation_additifs, description: "Argile préparée et additifs consommés, cumulés depuis le début de la journée."}
       - {name: prod_vs1_2_c3, description: "Tonnage préparé et heures de marche, d'arrêt et à vide, cumulés depuis le début de la journée."}
+
+  - name: adv
+    description: "Planning des livraisons de l'ADV (ingestion.usine_adv), sans commercial ni observation."
+    schema: raw_adv
+    loaded_at_field: _charge_le
+    freshness:
+      warn_after: {count: 4, period: hour}
+      error_after: {count: 24, period: hour}
+    tables:
+      - {name: livraisons, description: "Une ligne = une commande client à livrer : voyages prévus et livrés, destination."}
