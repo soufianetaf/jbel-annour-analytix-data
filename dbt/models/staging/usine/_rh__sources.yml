@@ -19,3 +19,9 @@ sources:
         description: "Présence par département et par jour, d'après les pointages."
       - name: candidatures_mois
         description: "Candidatures reçues par poste et par mois."
+      - name: pointage_motif_jour
+        description: "Sage X3 JBELRH (accord du 27/11/2026) : personnes par motif du jour (Présent, Repos, Congé…), tout le site."
+      - name: pointage_service_mois
+        description: "Sage X3 JBELRH : jours-personnes et personnes par service, mois et motif."
+      - name: pointage_heures_service_jour
+        description: "Sage X3 JBELRH : personnes, personnes ayant travaillé et minutes travaillées, par service et par jour."

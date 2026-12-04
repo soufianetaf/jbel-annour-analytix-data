@@ -18,9 +18,15 @@ il est fusionné dans « autres (moins de 5 personnes) » avant d'être écrit,
 et ses mesures sensibles (minutes sur site) sont vidées si le groupe fusionné
 reste petit. Les totaux sont conservés : le rapprochement les compare.
 
-Jamais lus : le dossier Sage X3 JBELRH (paie, primes, livre de paie, RIB),
-qui demande l'accord écrit de la direction et des RH ; les bases pointage_1,
-pointage_2 et wdms (installations presque vides, en double).
+Pointage et absences du dossier Sage X3 JBELRH (serveur de la paie) :
+copiés en agrégats depuis le 27/11/2026, avec l'accord écrit de la direction
+et des RH. C'est le pointage complet (la base « pointage » de l'usine n'en est
+qu'une copie partielle). Seuls le matricule (pour la jointure, sur le serveur)
+et le service sont lus dans la table des salariés XSAL.
+
+Jamais lus : la paie de JBELRH (salaires, primes, livre de paie, RIB), qui
+demande un autre accord ; les bases pointage_1, pointage_2 et wdms
+(installations presque vides, en double).
 """
 
 from __future__ import annotations
@@ -52,12 +58,23 @@ class Agregat:
     cles: tuple[str, ...]
     sommes: tuple[str, ...]
     sensibles: tuple[str, ...] = ()
+    source: str = "usine"  # « usine » (serveur de l'usine) ou « jbelrh » (Sage X3 RH)
 
 
 # Service ou département écrit en majuscules, sans espaces autour ; vide → NON RENSEIGNÉ
 def _libelle(colonne: str) -> str:
     return f"UPPER(COALESCE(NULLIF(LTRIM(RTRIM({colonne})), ''), N'NON RENSEIGNÉ'))"
 
+
+# Service de chaque matricule, d'après la table des salariés de JBELRH (une ligne
+# par matricule). Seules ces deux colonnes de XSAL sont lues.
+_SERVICE_JBELRH = """
+    SELECT XMAT_0, MAX(NULLIF(LTRIM(RTRIM(YSERVICES_0)), '')) AS service
+    FROM JBELRH.XSAL WITH (NOLOCK)
+    GROUP BY XMAT_0
+"""
+# Début de l'historique copié (format AAAAMMJJ : sans ambiguïté pour SQL Server)
+_DEPUIS_JBELRH = "20250101"
 
 AGREGATS = (
     # Effectif actuel par service (application RH) : salariés non supprimés
@@ -157,6 +174,77 @@ AGREGATS = (
         cles=("poste", "mois"),
         sommes=("personnes",),
     ),
+    # ── Sage X3 JBELRH : le pointage complet (accord du 27/11/2026) ─────────
+    # Motif de chaque jour (Présent, Repos, Congé payé, Congé maladie, AT…),
+    # pour tout le site : un motif de moins de 5 personnes est fusionné
+    Agregat(
+        nom="pointage_motif_jour",
+        base="jbelrh",
+        source="jbelrh",
+        requete=f"""
+            SELECT CONVERT(char(10), v.DATE_POINTAG_0, 23) AS jour,
+                   COALESCE(NULLIF(LTRIM(RTRIM(v.MOTIF_0)), ''), N'Non renseigné') AS motif,
+                   COUNT(DISTINCT v.MATRICULE_0) AS personnes,
+                   COUNT(*) AS lignes
+            FROM JBELRH.YPOINTAGEDET AS v WITH (NOLOCK)
+            WHERE v.DATE_POINTAG_0 >= '{_DEPUIS_JBELRH}'
+            GROUP BY CONVERT(char(10), v.DATE_POINTAG_0, 23),
+                     COALESCE(NULLIF(LTRIM(RTRIM(v.MOTIF_0)), ''), N'Non renseigné')
+        """,
+        groupe="motif",
+        cles=("jour", "motif"),
+        sommes=("personnes", "lignes"),
+    ),
+    # Motifs par service et par mois : jours-personnes et personnes concernées
+    Agregat(
+        nom="pointage_service_mois",
+        base="jbelrh",
+        source="jbelrh",
+        requete=f"""
+            SELECT {_libelle("s.service")} AS service,
+                   CONVERT(char(7), v.DATE_POINTAG_0, 23) AS mois,
+                   COALESCE(NULLIF(LTRIM(RTRIM(v.MOTIF_0)), ''), N'Non renseigné') AS motif,
+                   COUNT(DISTINCT v.MATRICULE_0) AS personnes,
+                   COUNT(*) AS jours_personnes
+            FROM JBELRH.YPOINTAGEDET AS v WITH (NOLOCK)
+            LEFT JOIN ({_SERVICE_JBELRH}) AS s ON s.XMAT_0 = v.MATRICULE_0
+            WHERE v.DATE_POINTAG_0 >= '{_DEPUIS_JBELRH}'
+            GROUP BY {_libelle("s.service")}, CONVERT(char(7), v.DATE_POINTAG_0, 23),
+                     COALESCE(NULLIF(LTRIM(RTRIM(v.MOTIF_0)), ''), N'Non renseigné')
+        """,
+        groupe="service",
+        cles=("service", "mois", "motif"),
+        sommes=("personnes", "jours_personnes"),
+    ),
+    # Heures travaillées par service et par jour (fiches de pointage : en-tête
+    # XPTGE pour la date, détail XPTGD pour les minutes). Retards non copiés :
+    # le champ n'est pas saisi (1 personne en retard sur toute la période)
+    Agregat(
+        nom="pointage_heures_service_jour",
+        base="jbelrh",
+        source="jbelrh",
+        requete=f"""
+            SELECT {_libelle("s.service")} AS service,
+                   CONVERT(char(10), e.XDAT_0, 23) AS jour,
+                   COUNT(DISTINCT d.XMAT_0) AS personnes,
+                   COUNT(DISTINCT CASE WHEN d.YMINTRAV_0 > 0 THEN d.XMAT_0 END)
+                       AS personnes_travaillees,
+                   SUM(CAST(d.YMINTRAV_0 AS int)) AS minutes_travaillees
+            FROM JBELRH.XPTGD AS d WITH (NOLOCK)
+            JOIN JBELRH.XPTGE AS e WITH (NOLOCK) ON e.XNUM_0 = d.XNUM_0
+            -- Même population que le pointage : la personne et le jour sont dans la vue
+            JOIN (SELECT DISTINCT MATRICULE_0, CAST(DATE_POINTAG_0 AS date) AS jour
+                  FROM JBELRH.YPOINTAGEDET WITH (NOLOCK)) AS v
+                ON v.MATRICULE_0 = d.XMAT_0 AND v.jour = CAST(e.XDAT_0 AS date)
+            LEFT JOIN ({_SERVICE_JBELRH}) AS s ON s.XMAT_0 = d.XMAT_0
+            WHERE e.XDAT_0 >= '{_DEPUIS_JBELRH}'
+            GROUP BY {_libelle("s.service")}, CONVERT(char(10), e.XDAT_0, 23)
+        """,
+        groupe="service",
+        cles=("service", "jour"),
+        sommes=("personnes", "personnes_travaillees", "minutes_travaillees"),
+        sensibles=("minutes_travaillees",),
+    ),
 )
 
 
@@ -213,27 +301,29 @@ def main(arguments: list[str] | None = None) -> int:
     from ingestion.sqlserver import connecter
     from ingestion.x3 import exiger_lecture_seule
 
-    params, source = parametres(), sources()["usine"]
-    if not source.configuree:
-        raise SystemExit("source « usine » non configurée dans .env")
-
+    params = parametres()
     lots: dict[str, list[dict]] = {}
     totaux: dict[str, dict[str, int]] = {}
     charge_le = datetime.now(UTC)
-    for base in sorted({a.base for a in AGREGATS}):
+    for nom_source, base in sorted({(a.source, a.base) for a in AGREGATS}):
+        source = sources()[nom_source]
+        if not source.configuree:
+            raise SystemExit(f"source « {nom_source} » non configurée dans .env")
+        # Schéma des tables lues : dbo sur l'usine, le dossier JBELRH dans Sage X3
+        schemas = ("JBELRH",) if nom_source == "jbelrh" else ("dbo",)
         with connecter(source, params, database=base) as connexion:
-            exiger_lecture_seule(source, connexion, ("dbo",))
+            exiger_lecture_seule(source, connexion, schemas)
             curseur = connexion.cursor()
-            for agregat in (a for a in AGREGATS if a.base == base):
+            for agregat in (a for a in AGREGATS if (a.source, a.base) == (nom_source, base)):
                 print(
-                    f"usine.{base} → {SCHEMA_RAW}.{agregat.nom} : agrégé par "
+                    f"{nom_source}.{base} → {SCHEMA_RAW}.{agregat.nom} : agrégé par "
                     f"{', '.join(agregat.cles)}, groupes de moins de {SEUIL_PERSONNES} fusionnés"
                 )
                 if options.simulation:
                     continue
                 lignes = masquer(_lire(curseur, agregat.requete), agregat)
                 for ligne in lignes:
-                    ligne["_source"] = f"usine.{base} (agrégat)"
+                    ligne["_source"] = f"{nom_source}.{base} (agrégat)"
                     ligne["_charge_le"] = charge_le
                 lots[agregat.nom] = lignes
                 totaux[agregat.nom] = totaux_source(curseur, agregat)

@@ -52,6 +52,70 @@ models:
       - {name: taux_presence, data_type: "numeric(6,4)"}
       - {name: heures_moyennes_site, data_type: "numeric(6,2)"}
 
+  - name: agg_pointage_jour
+    description: >
+      Présence et absentéisme du site par jour, d'après le pointage complet de
+      Sage X3 JBELRH (agrégats, accord de la direction et des RH du 27/11/2026).
+      Grain : un jour.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [jour]
+    columns:
+      - {name: jour, data_type: date}
+      - {name: jour_semaine, data_type: integer, description: "1 = lundi … 7 = dimanche."}
+      - {name: personnes_pointees, data_type: integer, description: "Personnes avec une ligne de pointage ce jour (tous motifs)."}
+      - {name: jours_attendus, data_type: integer, description: "Présents + congés + maladie + absences : le repos n'est pas attendu."}
+      - {name: presents, data_type: integer, description: "Présent, déplacement, travail à distance."}
+      - {name: repos, data_type: integer, description: "Repos, repos samedi, jour férié, récupération."}
+      - {name: conges, data_type: integer}
+      - {name: maladie, data_type: integer, description: "Congé maladie et accident du travail."}
+      - {name: absences_injustifiees, data_type: integer}
+      - {name: absences_justifiees, data_type: integer}
+      - {name: non_classes, data_type: integer, description: "En cours de saisie, motifs rares fusionnés, démission, motif inconnu."}
+      - {name: jour_ouvre, data_type: boolean, description: "Au moins la moitié des personnes pointées sont attendues ; sinon (férié, dimanche) pas de taux."}
+      - name: taux_presence
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: taux_absenteisme
+        data_type: "numeric(6,4)"
+        description: "(Maladie + absences) / attendus ; les congés planifiés n'en font pas partie."
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - {name: heures_par_presence, data_type: "numeric(6,2)", description: "Heures travaillées par personne ayant travaillé."}
+
+  - name: agg_pointage_service_mois
+    description: >
+      Présence, absentéisme et heures travaillées par service et par mois, d'après
+      le pointage de Sage X3 JBELRH (jours-personnes). Grain : un service × un mois.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [service, mois]
+    columns:
+      - {name: service, data_type: text}
+      - {name: mois, data_type: date}
+      - {name: effectif_pointe, data_type: integer, description: "Plus grand nombre de personnes pointées un même jour du mois."}
+      - {name: jours_attendus, data_type: integer}
+      - {name: jours_presents, data_type: integer}
+      - {name: jours_conges, data_type: integer}
+      - {name: jours_maladie, data_type: integer}
+      - {name: jours_absences_injustifiees, data_type: integer}
+      - {name: jours_absences_justifiees, data_type: integer}
+      - name: taux_presence
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: taux_absenteisme
+        data_type: "numeric(6,4)"
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - {name: heures_travaillees, data_type: "numeric(12,1)"}
+      - {name: heures_par_presence, data_type: "numeric(6,2)"}
+
   - name: agg_recrutement
     description: "Candidatures reçues par poste et par mois. Grain : un poste × un mois."
     config:

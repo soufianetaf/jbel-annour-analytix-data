@@ -53,7 +53,10 @@ def test_aucune_ligne_ecrite_sous_le_seuil_avec_son_nom():
 COLONNES_INTERDITES = re.compile(
     r"\b(fullname|emp_firstname|emp_lastname|emp_ssn|nationalID|emp_pin|emp_phone|emp_birthday|"
     r"emp_hourlyrate\d|emp_address|emp_email|tele|email|NOM|PRENOM|TELEPHONE|codex3|"
-    r"CHEMIN_CV|bank_account\w*)\b",
+    r"CHEMIN_CV|bank_account\w*|"
+    # Sage X3 JBELRH : nom, prénom, CIN, CNSS, RIB, salaires, naissance, adresse, contacts
+    r"NOMCOMPLET_0|XNAMSAL_0|XNMSAL_0|XPRENOM_0|XCIN_0|XCNSS_0|XRIB_0|XSALM_0|YSALAIRE_0|"
+    r"YSALBASE_0|YBRUTTOT_0|YBRUTCNSS_0|XDTN_0|XAD_0|XNTEL_0|XEMAIL_0|CODE_X3_0)\b",
     re.IGNORECASE,
 )
 

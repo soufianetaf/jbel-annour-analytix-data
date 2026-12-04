@@ -61,7 +61,7 @@ La **seule** table des droits est `api/roles.py`. Chaque route déclare son doma
 | maintenance | direction, maintenance, production | `/v1/maintenance/zones`, `/v1/maintenance/interventions`, `/v1/maintenance/fiabilite`, `/v1/maintenance/equipements`, `/v1/maintenance/types-panne` |
 | cout_revient | direction, finance | `/v1/cout-revient/mois`, `/v1/cout-revient/marges` |
 | direction | direction, finance | `/v1/direction/mois`, `/v1/direction/alertes` |
-| rh | direction, rh | `/v1/rh/effectifs`, `/v1/rh/presence` |
+| rh | direction, rh | `/v1/rh/effectifs`, `/v1/rh/presence`, `/v1/rh/pointage-jour`, `/v1/rh/pointage-services` |
 | qualite_donnees | tous, administrateur compris (comptages seulement) | `/v1/qualite-donnees` |
 
 Chaque route lit une table de synthèse de `marts`, déjà rapprochée de sa source ; les définitions sont dans `docs/indicateurs/`. Les listes ont une limite (`limite`, 200 ou 500 au plus).

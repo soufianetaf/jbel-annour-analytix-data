@@ -28,3 +28,9 @@ union all
 select 'embauches', annee, embauches
 from {{ ref('agg_embauches_annee') }}
 where embauches < 5 and annee <> {{ groupe_rh_masque() }}
+
+union all
+
+select 'pointage_service_mois', service || ' ' || mois, effectif_pointe
+from {{ ref('agg_pointage_service_mois') }}
+where effectif_pointe < 5 and service <> {{ groupe_rh_masque() }}

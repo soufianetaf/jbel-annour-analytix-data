@@ -59,3 +59,85 @@ def presence(
         """,
         {"debut": p.debut, "fin": p.fin},
     )
+
+
+# ─── Pointage complet (Sage X3 JBELRH, agrégats, accord du 27/11/2026) ─────────
+
+
+class PointageJour(BaseModel):
+    jour: date
+    jour_ouvre: bool
+    personnes_pointees: int
+    jours_attendus: int
+    presents: int
+    repos: int
+    conges: int
+    maladie: int
+    absences_injustifiees: int
+    absences_justifiees: int
+    non_classes: int
+    taux_presence: float | None
+    taux_absenteisme: float | None
+    heures_par_presence: float | None
+
+
+class PointageServiceMois(BaseModel):
+    service: str
+    mois: date
+    effectif_pointe: int | None
+    jours_attendus: int
+    jours_presents: int
+    jours_conges: int
+    jours_maladie: int
+    jours_absences_injustifiees: int
+    jours_absences_justifiees: int
+    taux_presence: float | None
+    taux_absenteisme: float | None
+    heures_travaillees: float | None
+    heures_par_presence: float | None
+
+
+@routeur.get(
+    "/pointage-jour",
+    response_model=list[PointageJour],
+    summary="Présence, absences et heures du site par jour (pointage Sage X3)",
+)
+def pointage_jour(
+    _: Lecteur,
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+    p: Annotated[Periode, Depends(periode)],
+) -> list[dict]:
+    return entrepot.lire(
+        """
+        SELECT jour, jour_ouvre, personnes_pointees, jours_attendus, presents, repos, conges,
+               maladie, absences_injustifiees, absences_justifiees, non_classes,
+               taux_presence, taux_absenteisme, heures_par_presence
+        FROM marts.agg_pointage_jour
+        WHERE jour BETWEEN %(debut)s AND %(fin)s
+        ORDER BY jour
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )
+
+
+@routeur.get(
+    "/pointage-services",
+    response_model=list[PointageServiceMois],
+    summary="Présence, absentéisme et heures par service et par mois (pointage Sage X3)",
+)
+def pointage_services(
+    _: Lecteur,
+    entrepot: Annotated[Entrepot, Depends(entrepot_lecteur)],
+    p: Annotated[Periode, Depends(periode)],
+) -> list[dict]:
+    return entrepot.lire(
+        """
+        SELECT service, mois, effectif_pointe, jours_attendus, jours_presents, jours_conges,
+               jours_maladie, jours_absences_injustifiees, jours_absences_justifiees,
+               taux_presence, taux_absenteisme, heures_travaillees, heures_par_presence
+        FROM marts.agg_pointage_service_mois
+        WHERE mois BETWEEN date_trunc('month', %(debut)s::date) AND %(fin)s
+        ORDER BY mois, jours_attendus DESC
+        """,
+        {"debut": p.debut, "fin": p.fin},
+    )
