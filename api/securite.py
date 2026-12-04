@@ -6,9 +6,12 @@
   ou changé de rôle perd ses droits tout de suite, sans attendre la fin du jeton.
 - Chaque route déclare son domaine (exiger_domaine) ; api/roles.py dit qui y a droit.
 
-Connexion par l'annuaire de l'entreprise (Active Directory) : prévue quand
-il sera disponible (README, questions ouvertes) ; seule la vérification du
-mot de passe changera.
+Deux sortes de comptes :
+- les comptes locaux (api.utilisateurs : administrateur, représentants…),
+  prioritaires ;
+- les comptes de l'annuaire de l'usine (gestionUsers, api/annuaire.py) :
+  mot de passe vérifié en direct, droits tirés des départements du compte.
+Le jeton dit d'où vient le compte (« src ») : chaque requête le relit au bon endroit.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 
+from api.annuaire import Annuaire, role_principal
 from api.base import Entrepot
 from api.config import ParametresApi
 from api.roles import peut_lire
@@ -53,6 +57,22 @@ class Utilisateur:
     identifiant: str
     role: str
     representant: str | None = None
+    # Comptes de l'annuaire : tous leurs rôles (un responsable de plusieurs départements)
+    roles: frozenset[str] = frozenset()
+    source: str = "local"  # « local » (api.utilisateurs) ou « annuaire » (gestionUsers)
+
+    @property
+    def roles_effectifs(self) -> frozenset[str]:
+        return self.roles or frozenset({self.role})
+
+    def peut_lire(self, domaine: str) -> bool:
+        return any(peut_lire(role, domaine) for role in self.roles_effectifs)
+
+
+def _depuis_annuaire(compte) -> Utilisateur:
+    return Utilisateur(
+        compte.identifiant, role_principal(compte.roles), None, compte.roles, "annuaire"
+    )
 
 
 def empreinte(mot_de_passe: str) -> str:
@@ -66,10 +86,18 @@ def mot_de_passe_correct(empreinte_stockee: str, mot_de_passe: str) -> bool:
         return False
 
 
-def authentifier(entrepot: Entrepot, identifiant: str, mot_de_passe: str) -> Utilisateur | None:
-    """Le compte, si l'identifiant existe, est actif et le mot de passe est le bon."""
+def authentifier(
+    entrepot: Entrepot, identifiant: str, mot_de_passe: str, annuaire: Annuaire | None = None
+) -> Utilisateur | None:
+    """Le compte, si l'identifiant existe, est actif et le mot de passe est le bon.
+
+    Compte local d'abord ; sinon, l'annuaire de l'usine (s'il est branché).
+    """
     lignes = entrepot.lire(REQUETE_COMPTE, {"identifiant": identifiant.strip().lower()})
     if not lignes:
+        if annuaire is not None:
+            compte = annuaire.verifier(identifiant, mot_de_passe)
+            return _depuis_annuaire(compte) if compte else None
         mot_de_passe_correct(_EMPREINTE_LEURRE, mot_de_passe)
         return None
     compte = lignes[0]
@@ -84,6 +112,7 @@ def creer_jeton(utilisateur: Utilisateur, parametres: ParametresApi) -> str:
     maintenant = datetime.now(UTC)
     contenu = {
         "sub": utilisateur.identifiant,
+        "src": utilisateur.source,
         "iss": EMETTEUR,
         "aud": DESTINATAIRE,
         "iat": maintenant,
@@ -103,6 +132,10 @@ def entrepot_api(request: Request) -> Entrepot:
     return request.app.state.entrepot
 
 
+def annuaire_api(request: Request) -> Annuaire | None:
+    return getattr(request.app.state, "annuaire", None)
+
+
 _REFUS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Connexion requise ou expirée",
@@ -115,6 +148,7 @@ def utilisateur_courant(
     jeton: Annotated[str, Depends(schema_oauth2)],
     parametres: Annotated[ParametresApi, Depends(parametres_api)],
     entrepot: Annotated[Entrepot, Depends(entrepot_api)],
+    annuaire: Annotated[Annuaire | None, Depends(annuaire_api)],
 ) -> Utilisateur:
     try:
         contenu = jwt.decode(
@@ -127,6 +161,19 @@ def utilisateur_courant(
         )
     except jwt.PyJWTError as erreur:
         raise _REFUS from erreur
+    if contenu.get("src") == "annuaire":
+        # Compte de l'annuaire : relu (5 minutes de cache) ; désactivé ou plus responsable, refusé
+        if annuaire is None:
+            raise _REFUS
+        try:
+            compte = annuaire.compte(contenu["sub"])
+        except Exception as erreur:  # noqa: BLE001 - serveur de l'usine injoignable
+            raise _REFUS from erreur
+        if compte is None or not compte.actif or not compte.roles:
+            raise _REFUS
+        utilisateur = _depuis_annuaire(compte)
+        request.state.utilisateur = utilisateur
+        return utilisateur
     # Le compte est relu : désactivé ou supprimé, il perd ses droits tout de suite
     lignes = entrepot.lire(REQUETE_COMPTE, {"identifiant": contenu["sub"]})
     if not lignes or not lignes[0]["actif"]:
@@ -143,7 +190,7 @@ def exiger_domaine(domaine: str):
     def verifier(
         utilisateur: Annotated[Utilisateur, Depends(utilisateur_courant)],
     ) -> Utilisateur:
-        if not peut_lire(utilisateur.role, domaine):
+        if not utilisateur.peut_lire(domaine):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Le rôle « {utilisateur.role} » n'a pas accès au domaine « {domaine} »",

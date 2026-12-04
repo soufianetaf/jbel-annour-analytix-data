@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.annuaire import Annuaire
 from api.base import Entrepot, EntrepotPostgres
 from api.config import ParametresApi
 from api.journal import JournalAcces
@@ -45,9 +46,16 @@ ROUTEURS = (
 )
 
 
-def creer_app(parametres: ParametresApi | None = None, entrepot: Entrepot | None = None) -> FastAPI:
-    """L'application. Les tests passent leurs paramètres et un faux entrepôt."""
+def creer_app(
+    parametres: ParametresApi | None = None,
+    entrepot: Entrepot | None = None,
+    annuaire: Annuaire | None = None,
+) -> FastAPI:
+    """L'application. Les tests passent leurs paramètres, un faux entrepôt et un faux annuaire."""
     parametres = parametres or ParametresApi()
+    # Annuaire de l'usine : branché en vrai si API_ANNUAIRE est vrai ; dans les tests, celui passé
+    if annuaire is None and entrepot is None and parametres.api_annuaire:
+        annuaire = Annuaire()
 
     @asynccontextmanager
     async def cycle_de_vie(app: FastAPI):
@@ -76,6 +84,7 @@ def creer_app(parametres: ParametresApi | None = None, entrepot: Entrepot | None
         openapi_url="/openapi.json" if docs else None,
     )
     app.state.parametres = parametres
+    app.state.annuaire = annuaire
     app.state.limiteur = LimiteurTentatives(
         par_compte=parametres.api_tentatives_par_compte,
         par_adresse=parametres.api_tentatives_par_adresse,

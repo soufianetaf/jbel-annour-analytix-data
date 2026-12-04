@@ -8,12 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 
+from api.annuaire import Annuaire
 from api.base import Entrepot
 from api.config import ParametresApi
 from api.limites import LimiteurTentatives
 from api.roles import DOMAINES
 from api.securite import (
     Utilisateur,
+    annuaire_api,
     authentifier,
     creer_jeton,
     entrepot_api,
@@ -46,6 +48,7 @@ def jeton(
     formulaire: Annotated[OAuth2PasswordRequestForm, Depends()],
     entrepot: Annotated[Entrepot, Depends(entrepot_api)],
     parametres: Annotated[ParametresApi, Depends(parametres_api)],
+    annuaire: Annotated[Annuaire | None, Depends(annuaire_api)],
 ) -> Jeton:
     limiteur: LimiteurTentatives = request.app.state.limiteur
     identifiant = formulaire.username.strip().lower()
@@ -60,7 +63,13 @@ def jeton(
             headers={"Retry-After": str(attente)},
         )
 
-    utilisateur = authentifier(entrepot, identifiant, formulaire.password)
+    try:
+        utilisateur = authentifier(entrepot, identifiant, formulaire.password, annuaire)
+    except Exception as erreur:  # noqa: BLE001 - annuaire (serveur de l'usine) injoignable
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Connexion impossible pour le moment : réessayer dans un instant",
+        ) from erreur
     if utilisateur is None:
         limiteur.echec(identifiant, adresse)
         # Même réponse que l'identifiant soit inconnu ou le mot de passe faux
@@ -75,5 +84,5 @@ def jeton(
 
 @routeur.get("/moi", response_model=Moi, summary="Mon compte et les domaines auxquels j'ai droit")
 def moi(utilisateur: Annotated[Utilisateur, Depends(utilisateur_courant)]) -> Moi:
-    domaines = sorted(d for d, roles in DOMAINES.items() if utilisateur.role in roles)
+    domaines = sorted(d for d in DOMAINES if utilisateur.peut_lire(d))
     return Moi(identifiant=utilisateur.identifiant, role=utilisateur.role, domaines=domaines)

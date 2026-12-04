@@ -30,6 +30,7 @@ dependencies = [
     # Orchestration : copies, dbt et rapprochements toutes les deux heures
     "dagster>=1.9",
     "dagster-dbt>=0.25",
+    "bcrypt>=5.1.0",
 ]
 
 [dependency-groups]

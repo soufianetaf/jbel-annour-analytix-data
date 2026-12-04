@@ -12,6 +12,31 @@ uv run uvicorn api.main:app --reload
 - Schéma OpenAPI (pour l'interface React) : http://localhost:8000/openapi.json
 - Variables du `.env` : `DW_HOST`, `DW_PORT`, `DW_DATABASE`, `API_DB_USER`, `API_DB_PASSWORD`, `API_SECRET_KEY` (32 caractères aléatoires au moins), `API_DUREE_JETON_MINUTES`, `API_CORS_ORIGINS`.
 
+## Se connecter avec son compte de l'usine (annuaire gestionUsers)
+
+Les responsables et la direction se connectent avec **le même identifiant et le même mot de passe que dans les applications de l'usine** (annuaire `gestionUsers`, `api/annuaire.py`). Décision du 04/12/2026.
+
+- **Mot de passe vérifié en direct** contre l'empreinte bcrypt de l'annuaire : l'empreinte n'est jamais copiée dans l'entrepôt ni écrite dans un journal.
+- **Qui entre** : les niveaux responsable, Responsable Adjoint, DG, Directeur et `res_…`. Un « Utilisateur », un « demandeur » ou un chef d'équipe est refusé (même message qu'un mauvais mot de passe). 54 comptes sur 412 actifs le 04/12/2026.
+- **Droits** : chaque département du compte (table `departement_roles`) donne un rôle Analytix ; un responsable de plusieurs départements les cumule. DG, Directeur, `res_pdg` et `res_dga` ont la vue de la direction.
+
+| Départements de l'annuaire | Rôle Analytix |
+|---|---|
+| Achats, Magasin (admin, usine, gasoil) | achats |
+| Maintenance, TPM, Méthodes | maintenance |
+| Production, Amélioration continue, Qualité, QHSE | production |
+| Commercial, Administration des ventes, Logistique | commercial |
+| Contrôle de gestion, Comptabilité, Recouvrement, Gestion, Finance | finance |
+| Ressources humaines, Recrutement, Développement RH, Administratif et organisationnel | rh |
+| Direction, PDG | direction |
+
+Un département absent de ce tableau (Juridique, Archives, Sécurité…) n'ouvre aucun tableau de bord : l'ajouter dans `DEPARTEMENTS` (`api/annuaire.py`).
+
+- **Compte désactivé** dans l'annuaire, ou plus responsable : il perd l'accès en **5 minutes** au plus (le compte est gardé 5 minutes en mémoire, pour ne pas interroger le serveur de l'usine à chaque clic).
+- **Serveur de l'usine injoignable** : la connexion répond 503 « réessayer dans un instant » ; les comptes locaux restent utilisables.
+- **Compte SQL** : celui de la copie (`USINE_…`), « sa » accepté par dérogation (décision de l'utilisateur du 04/12/2026). La connexion est ouverte en lecture seule ; deux requêtes `SELECT`, sur `users` et `departement_roles`. `API_ANNUAIRE=false` débranche l'annuaire.
+- **Comptes locaux** (ci-dessous) : toujours prioritaires ; pour l'administrateur et les représentants (filtrés sur leur code Sage X3).
+
 ## Créer les comptes
 
 Les comptes sont dans la table `api.utilisateurs` de l'entrepôt (créée par `infra.postgres.initialiser_entrepot`). Le mot de passe est demandé au clavier, deux fois, 12 caractères au moins ; seule son **empreinte Argon2** est écrite, jamais le mot de passe.

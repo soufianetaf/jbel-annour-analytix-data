@@ -43,6 +43,10 @@ class ParametresApi(BaseSettings):
     analytix_env: str = "dev"
     api_docs: bool | None = None
 
+    # Connexion avec les comptes de l'annuaire de l'usine (gestionUsers, api/annuaire.py),
+    # lu avec le compte USINE_… de la copie
+    api_annuaire: bool = True
+
     # Tentatives de connexion échouées avant blocage temporaire (réponse 429)
     api_tentatives_par_compte: int = 5
     api_tentatives_par_adresse: int = 20
